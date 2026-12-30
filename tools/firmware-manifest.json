@@ -19,5 +19,40 @@
     "version": "4.100.139",
     "url": "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.q66nfc-v4.100.139-ec75ed22/miwear.watch.q66nfc_v4.100.139_full_a02b7af5.bin",
     "sha256": "a02b7af5959e1bb98d35a5b98dca075dd0aa8a4e02ebe00b8d6f7ec1fe9a1c16"
+  },
+  "n66": {
+    "name": "Xiaomi Smart Band 9",
+    "product": "miwear.watch.n66nfc",
+    "version": "3.1.35",
+    "url": "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.n66nfc-v3.1.35-ae4d18d6/miwear.watch.n66nfc_v3.1.35_full_7e4e76d4.bin",
+    "sha256": "7e4e76d4b5b055eb0131698224ea65079de1e6bdcfe97fc07e94a67cc5632ebe"
+  },
+  "n67": {
+    "name": "Xiaomi Smart Band 9 Pro",
+    "product": "miwear.watch.n67cn",
+    "version": "3.1.190",
+    "url": "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.n67cn-v3.1.190-5a75fc0d/miwear.watch.n67cn_v3.1.190_full_77174e6a.bin",
+    "sha256": "77174e6a39987ba6820796c3a20987c02fd3853fda0b85560bd5bddfad22deb4"
+  },
+  "p65": {
+    "name": "REDMI Watch 6",
+    "product": "miwear.watch.p65",
+    "version": "3.100.043",
+    "url": "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.p65-v3.100.043-5f6695f4/miwear.watch.p65_v3.100.043_full_662aa7db.bin",
+    "sha256": "662aa7db5dd7ec98c4b7da0f7bec3066478ff45563c57b4cf3f16a2558cbc987"
+  },
+  "q65": {
+    "name": "REDMI Watch 7",
+    "product": "miwear.watch.q65",
+    "version": "4.100.121",
+    "url": "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.q65-v4.100.121-f9a7de67/miwear.watch.q65_v4.100.121_full_bb1b593b.bin",
+    "sha256": "bb1b593bab89ff9dbf1f78f53732192201d38b58410be6b5a3b011486362536b"
+  },
+  "q63": {
+    "name": "Xiaomi Watch S5",
+    "product": "miwear.watch.q63",
+    "version": "4.101.038",
+    "url": "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.q63-v4.101.038-88f68fc2/miwear.watch.q63_v4.101.038_full_a6337948.bin",
+    "sha256": "a63379481cac5fb47532c695db75e54467e0a445152eaf1043b488ccc2bf2220"
   }
 }

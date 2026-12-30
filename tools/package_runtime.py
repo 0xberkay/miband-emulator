@@ -4,9 +4,11 @@
 Input:  build/firmware/{o66,p67,q66}.bin  (downloaded by fetch_firmware.py)
 Output: app/src/main/assets/band/<model>/
           vela_ap.bin        AP firmware passed to QEMU with -kernel
-          nor.img            16 MiB NOR with factory identity (littlefs / raw record)
-          nand_prefix.img    first NAND pages up to the last written page
+          nor.img            16 MiB NOR with factory identity + prebound /nv or /mode props
+          nand_prefix.img    first NAND pages (prebound /data for o66)
           pack.version       stamp used by the app to reuse/refresh runtime files
+
+All profiles are prebound and boot directly to the watch face.
 
 The layout matches qemu-miwear's emu/mknor.py and emu/mknand.py (GPL-2.0+).
 The NAND tail is not stored: the patched core treats bytes past the end of
@@ -15,11 +17,14 @@ writes there. Firmware images stay out of git (see .gitignore).
 """
 import argparse
 import hashlib
+import io
 import json
 import pathlib
 import struct
 import sys
 import zipfile
+
+from zbd_face import install_face
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -49,6 +54,7 @@ MODELS = {
         "mac": "02:00:00:10:00:01",
         "nand": "resource",
         "resource": "vela_resource.bin",
+        "app_nv_offset": 32256 * 512,   # /dev/mode, mounted /mode
     },
     "q66": {
         "version": "4.100.139",
@@ -59,10 +65,14 @@ MODELS = {
         "mac": "02:00:00:11:00:01",
         "nand": "resource",
         "resource": "vela_resource.bin",
+        "app_nv_offset": 32512 * 512,   # /dev/nv, mounted /nv
     },
 }
 
-PACK_FORMAT = 1
+PACK_FORMAT = 4
+PREBOUND_KEY = "0123456789abcdef0123456789abcdef"
+PREBOUND_COMPANION = "C0:FF:EE:00:00:01"
+O66_DATA_FIRST_PAGE = 65536
 
 
 def crc_zero_init(data: bytes) -> int:
@@ -75,20 +85,49 @@ def crc_zero_init(data: bytes) -> int:
     return c
 
 
-def littlefs_image(props):
+def prebound_props():
+    mac = "".join(reversed(PREBOUND_COMPANION.lower().split(":")))
+    return [
+        ("persist.setup_wizard", "1"),
+        ("persist.miwear_companion_device_type", "0"),
+        ("persist.miwear_companion_device_mac", mac),
+        ("persist.miwear_token_key", PREBOUND_KEY),
+        ("persist.miwear_beacon_key", PREBOUND_KEY),
+        ("persist.miwear_ir_key", PREBOUND_KEY),
+        ("persist.miwear_user_id", b"1000000001".hex()),
+        ("persist.locale", "en_US"),
+        ("persist.selected_local", "en_US"),
+    ]
+
+
+def littlefs_files(files, name_max=32, block_size=8192, block_count=16, io_size=512,
+                   disk_version=0x00020001):
     try:
         import littlefs
     except ImportError:
         sys.exit("package_runtime.py needs littlefs-python: pip install littlefs-python==0.19.0")
     fs = littlefs.LittleFS(
-        block_size=8192, block_count=16, read_size=512, prog_size=512,
-        name_max=32, disk_version=0x00020001,
+        block_size=block_size, block_count=block_count, read_size=io_size, prog_size=io_size,
+        name_max=name_max, disk_version=disk_version,
     )
-    text = "".join(f"{k}={v}\n" for k, v in props)
-    for name in ("/factory.prop", "/factory.prop.bkup"):
+    for name, text in files.items():
         with fs.open(name, "w") as f:
             f.write(text)
     return bytes(fs.context.buffer)
+
+
+def littlefs_image(props):
+    text = "".join(f"{k}={v}\n" for k, v in props)
+    return littlefs_files(
+        {"/factory.prop": text, "/factory.prop.bkup": text}, name_max=32
+    )
+
+
+def app_nv_image():
+    text = "".join(f"{k}={v}\n" for k, v in prebound_props())
+    return littlefs_files(
+        {"/app_nv.prop": text, "/app_nv.prop.bkup": text}, name_max=96
+    )
 
 
 def raw_factory_record(meta):
@@ -114,17 +153,28 @@ def make_nor(meta):
     if meta["factory"] == "raw":
         blob = raw_factory_record(meta)
     else:
-        blob = littlefs_image([
+        props = [
             ("ro.factory.did", meta["did"]),
             ("ro.factory.psn", meta["psn"]),
             ("ro.factory.mac_bt", meta["mac"].upper()),
-        ])
+        ]
+        blob = littlefs_image(props)
     image[offset:offset + len(blob)] = blob
+    nv_offset = meta.get("app_nv_offset")
+    if nv_offset is not None:
+        nv = app_nv_image()
+        image[nv_offset:nv_offset + len(nv)] = nv
     return bytes(image)
 
 
-def write_resource_nand(zf: zipfile.ZipFile, resource_name: str, out):
-    with zf.open(resource_name) as src:
+def face_rom(zf, name, model):
+    rom = bytearray(zf.read(name))
+    install_face(rom, model)
+    return io.BytesIO(rom)
+
+
+def write_resource_nand(zf: zipfile.ZipFile, resource_name: str, out, model):
+    with face_rom(zf, resource_name, model) as src:
         pages = 0
         while True:
             chunk = src.read(PAGE)
@@ -193,7 +243,7 @@ def write_system_nand(zf: zipfile.ZipFile, out):
         size = zf.getinfo(name).file_size
         emit(oid | (YAFFS_TYPE_FILE << YAFFS_TYPE_SHIFT), YAFFS_EXTRA_HEADER | YAFFS_ROOT,
              size & 0xFFFFFFFF, yaffs_header(YAFFS_ROOT, name, size))
-        with zf.open(name) as src:
+        with (face_rom(zf, name, "o66") if name == "watchface.bin" else zf.open(name)) as src:
             cid = 1
             while True:
                 data = src.read(YAFFS_DATA)
@@ -202,6 +252,100 @@ def write_system_nand(zf: zipfile.ZipFile, out):
                 emit(oid, cid, len(data), data)
                 cid += 1
     return page_index, names
+
+
+# ---- UnQLite hash store (/data/persist.db) + YAFFS2 /data for o66 ----
+UNQLITE_PAGE = 4096
+PERSIST_DB_SIZE = UNQLITE_PAGE * 3
+
+
+def unqlite_djb2(data: bytes) -> int:
+    h = 5381
+    for byte in data:
+        h = ((h * 33) + byte) & 0xFFFFFFFF
+    return h
+
+
+def prebound_persist_db():
+    db = bytearray(b"\0" * PERSIST_DB_SIZE)
+    # Page 0: UnQLite database header.
+    page = bytearray(UNQLITE_PAGE)
+    page[0:7] = b"unqlite"
+    struct.pack_into(">I", page, 7, 0xDB7C2712)
+    struct.pack_into(">I", page, 11, 0x277F0004)
+    struct.pack_into(">I", page, 15, 512)
+    struct.pack_into(">I", page, 19, UNQLITE_PAGE)
+    struct.pack_into(">H", page, 23, 4)
+    page[25:29] = b"hash"
+    db[0:UNQLITE_PAGE] = page
+    # Page 1: linear-hash header, bucket 0 -> page 2.
+    page = bytearray(UNQLITE_PAGE)
+    struct.pack_into(">I", page, 0, 0xFA782DCB)
+    struct.pack_into(">I", page, 4, unqlite_djb2(b"chm@symisc"))
+    struct.pack_into(">Q", page, 24, 1)   # max_split_bucket
+    struct.pack_into(">I", page, 40, 1)   # bucket map records
+    struct.pack_into(">QQ", page, 44, 0, 2)
+    db[UNQLITE_PAGE:2 * UNQLITE_PAGE] = page
+    # Page 2: prebound records (same defaults as a fresh boot plus bind state).
+    records = [
+        ("persist.bluetooth.log.changed", "0"),
+        ("persist.dnd_rule.timer_rule.id", "1"),
+        ("persist.dnd_rule.fast_rule.id", "2"),
+        ("persist.dnd_rule.sleep_rule.id", "3"),
+        ("persist.dnd_rule.snap_rule.id", "4"),
+        ("persist.reply_sms", "true"),
+        ("persist.replace_widget", "true"),
+        ("persist.vibration_disable", "false"),
+        ("persist.downkey.pkgname", "com.xiaomi.miwear.sports"),
+        ("persist.screen.touch_double_click", "1"),
+    ] + prebound_props()
+    page = bytearray(UNQLITE_PAGE)
+    pos = 12
+    head = 0
+    for key, value in records:
+        kb = key.encode() + b"\0"
+        vb = value.encode() + b"\0"
+        cell = struct.pack(">IIQHQ", unqlite_djb2(kb), len(kb), len(vb), head, 0)
+        cell_off = pos
+        page[pos:pos + len(cell)] = cell
+        pos += len(cell)
+        page[pos:pos + len(kb)] = kb
+        pos += len(kb)
+        page[pos:pos + len(vb)] = vb
+        pos += len(vb)
+        head = cell_off
+    struct.pack_into(">HH", page, pos, 0, UNQLITE_PAGE - pos)
+    struct.pack_into(">HH", page, 0, head, pos)
+    db[2 * UNQLITE_PAGE:3 * UNQLITE_PAGE] = page
+    return bytes(db)
+
+
+def append_prebound_data(out):
+    page_bytes = PAGE + OOB
+    target = O66_DATA_FIRST_PAGE * page_bytes
+    if out.tell() > target:
+        sys.exit(f"o66 system image overlaps /data at page {O66_DATA_FIRST_PAGE}")
+    if out.tell() < target:
+        remaining = target - out.tell()
+        chunk = b"\xff" * (1 << 20)
+        while remaining > 0:
+            n = min(remaining, len(chunk))
+            out.write(chunk[:n])
+            remaining -= n
+    db = prebound_persist_db()
+    obj_id = YAFFS_FIRST_OBJ
+    page_index = O66_DATA_FIRST_PAGE
+    chunks = [(obj_id | (1 << YAFFS_TYPE_SHIFT), YAFFS_EXTRA_HEADER | YAFFS_ROOT,
+               len(db), yaffs_header(YAFFS_ROOT, "persist.db", len(db)))]
+    for cid, off in enumerate(range(0, len(db), YAFFS_DATA), start=1):
+        chunks.append((obj_id, cid, len(db[off:off + YAFFS_DATA]), db[off:off + YAFFS_DATA]))
+    for oid, cid, nbytes, data in chunks:
+        seq = YAFFS_FIRST_SEQ + (page_index - O66_DATA_FIRST_PAGE) // PPB
+        out.write(data.ljust(YAFFS_DATA, b"\xff"))
+        out.write(struct.pack("<IIII", seq, oid, cid, nbytes))
+        out.write(b"\xff" * OOB)
+        page_index += 1
+    return len(chunks)
 
 
 def sha256_of(path: pathlib.Path) -> str:
@@ -252,11 +396,13 @@ def main() -> int:
             prefix_path = target / "nand_prefix.img"
             with prefix_path.open("wb") as out:
                 if meta["nand"] == "resource":
-                    pages = write_resource_nand(zf, meta["resource"], out)
+                    pages = write_resource_nand(zf, meta["resource"], out, model)
                     detail = f"{meta['resource']} -> {pages} pages"
                 else:
                     pages, files = write_system_nand(zf, out)
-                    detail = f"YAFFS2 {len(files)} files -> {pages} pages"
+                    data_pages = append_prebound_data(out)
+                    detail = (f"YAFFS2 {len(files)} files -> {pages} pages + "
+                              f"prebound /data ({data_pages} pages)")
             stamp = f"{model}-{meta['version']}-f{PACK_FORMAT}"
             (target / "pack.version").write_text(stamp + "\n")
             mib = lambda p: p.stat().st_size / (1 << 20)

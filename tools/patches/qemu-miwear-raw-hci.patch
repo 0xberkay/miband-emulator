@@ -1,0 +1,344 @@
+--- a/include/hw/misc/bes_btss.h
++++ b/include/hw/misc/bes_btss.h
+@@ -20,6 +20,8 @@
+ #define BES_BTSS_MSG_MAX    1024
+ #define BES_BTSS_QUEUE_LEN  128
+ #define BES_BTSS_RADIO_BUF  4096
++#define RAW_HCI_CMD_MAX     260
++#define RAW_HCI_CMD_QUEUE   16
+ 
+ typedef struct BesBtssMsg {
+     int64_t ready_us;                   /* published from this time on */
+@@ -205,6 +207,20 @@
+     QEMUTimer *page_timer;              /* page waiting for a page scan */
+     uint8_t rbuf[BES_BTSS_RADIO_BUF];
+     unsigned rlen;
++
++    /* raw-HCI mode: the band's controller is a real one on "hci-chardev" */
++    CharFrontend hci;
++    bool hci_mode;
++    bool hci_open;
++    uint8_t hbuf[BES_BTSS_RADIO_BUF];
++    unsigned hlen;
++    /* controller accepts one command at a time: queue the rest */
++    bool hci_busy;
++    uint16_t hci_inflight;
++    uint8_t cmdq[RAW_HCI_CMD_QUEUE][RAW_HCI_CMD_MAX];
++    uint16_t cmdq_len[RAW_HCI_CMD_QUEUE];
++    unsigned cmdq_head;
++    unsigned cmdq_count;
+ };
+ 
+ #endif
+--- a/hw/misc/bes_btss.c
++++ b/hw/misc/bes_btss.c
+@@ -87,6 +87,9 @@
+ 
+ #define BTCMU_OFF_MCU_DATA_DONE 0x54    /* AP: bit (2 << ch) = RX consumed */
+ 
++static void raw_hci_process(BesBtssState *s);
++static void raw_hci_drained(BesBtssState *s);
++
+ /* BT -> MCU descriptor area layout inside the exchange memory */
+ #define EXCH_CHAN_SPAN          0x8000
+ #define EXCH_HEAD_OFF           0x0000
+@@ -243,6 +246,7 @@
+     btss_schedule(s);
+     if (ch == s->hci_ch) {
+         btss_link_band_drained(s);
++        raw_hci_drained(s);
+     }
+ }
+ 
+@@ -691,6 +695,237 @@
+     s->reply_us = s->latency_us;
+ }
+ 
++/* ---- raw HCI mode: a real controller behind "hci-chardev" ---- */
++
++/*
++ * These vendor opcodes configure BES-only RAM/analog hardware; answer them
++ * locally and never forward them to a standard controller. Unknown vendor
++ * commands fail explicitly rather than claiming support.
++ */
++static bool raw_hci_vendor_reply(BesBtssState *s, const uint8_t *cmd,
++                                 unsigned len)
++{
++    static const uint16_t init[] = {
++        0xfc32, 0xfc71, 0xfc72, 0xfc77, 0xfc81, 0xfc82, 0xfc83, 0xfc84,
++        0xfc86, 0xfc88, 0xfcb3, 0xfcb8, 0xfcc3, 0xfcc4, 0xfcc5,
++        0xfccd, 0xfcfe, 0xfcff,
++    };
++    uint16_t opcode = lduw_le_p(cmd + 1);
++    uint8_t status = 0;
++    bool known = false;
++    unsigned i;
++
++    if ((opcode >> 10) != 0x3f) {
++        return false;
++    }
++    for (i = 0; i < ARRAY_SIZE(init); i++) {
++        if (init[i] == opcode) {
++            known = true;
++            break;
++        }
++    }
++    if (!known) {
++        status = 0x01;              /* Unknown HCI Command */
++    } else if ((opcode == 0xfc32 && (len < 4 || cmd[3] != 6)) ||
++               (opcode == 0xfc72 && (len < 4 || cmd[3] != 7))) {
++        status = 0x12;              /* Invalid HCI Command Parameters */
++    }
++    btss_cmd_complete(s, BTSS_BAND, opcode, &status, 1);
++    return true;
++}
++
++static void raw_hci_write(BesBtssState *s, const uint8_t *pkt, unsigned len)
++{
++    if (!s->hci_open) {
++        qemu_log_mask(LOG_GUEST_ERROR,
++                      "bes.btss: raw HCI: write while closed (%u bytes)\n",
++                      len);
++        return;
++    }
++    qemu_chr_fe_write_all(&s->hci, pkt, len);
++}
++
++/*
++ * The physical controller (or its transport) does not tolerate another HCI
++ * command arriving before the current one completes: it repeats the earlier
++ * reply and loses the new command.  Keep at most one command in flight and
++ * release the next one when its Command Complete/Status comes back.
++ */
++static void raw_hci_send_next(BesBtssState *s)
++{
++    uint8_t pkt[RAW_HCI_CMD_MAX];
++    unsigned len;
++
++    if (!s->hci_open || s->hci_busy || !s->cmdq_count) {
++        return;
++    }
++    len = s->cmdq_len[s->cmdq_head];
++    memcpy(pkt, s->cmdq[s->cmdq_head], len);
++    s->cmdq_head = (s->cmdq_head + 1) % RAW_HCI_CMD_QUEUE;
++    s->cmdq_count--;
++    s->hci_busy = true;
++    s->hci_inflight = lduw_le_p(pkt + 1);
++    raw_hci_write(s, pkt, len);
++}
++
++static void raw_hci_submit_cmd(BesBtssState *s, const uint8_t *pkt,
++                               unsigned len)
++{
++    unsigned tail;
++
++    if (!s->hci_open) {
++        qemu_log_mask(LOG_GUEST_ERROR,
++                      "bes.btss: raw HCI: command 0x%04x while closed\n",
++                      lduw_le_p(pkt + 1));
++        return;
++    }
++    if (len < 4 || len > RAW_HCI_CMD_MAX ||
++        s->cmdq_count >= RAW_HCI_CMD_QUEUE) {
++        qemu_log_mask(LOG_GUEST_ERROR,
++                      "bes.btss: raw HCI: cannot queue %u-byte command\n",
++                      len);
++        return;
++    }
++    tail = (s->cmdq_head + s->cmdq_count) % RAW_HCI_CMD_QUEUE;
++    memcpy(s->cmdq[tail], pkt, len);
++    s->cmdq_len[tail] = len;
++    s->cmdq_count++;
++    raw_hci_send_next(s);
++}
++
++static void raw_hci_cmd_done(BesBtssState *s)
++{
++    if (!s->hci_busy) {
++        return;
++    }
++    s->hci_busy = false;
++    s->hci_inflight = 0;
++    raw_hci_send_next(s);
++}
++
++static void raw_hci_clear_queue(BesBtssState *s)
++{
++    s->hci_busy = false;
++    s->hci_inflight = 0;
++    s->cmdq_head = 0;
++    s->cmdq_count = 0;
++}
++
++static void raw_hci_process(BesBtssState *s)
++{
++    unsigned off = 0;
++
++    while (off < s->hlen) {
++        const uint8_t *p = s->hbuf + off;
++        unsigned avail = s->hlen - off;
++        unsigned need;
++
++        if (p[0] == H4_EVT) {
++            if (avail < 3) {
++                break;
++            }
++            need = 3 + p[2];
++        } else if (p[0] == H4_ACL) {
++            if (avail < 5) {
++                break;
++            }
++            need = 5 + lduw_le_p(p + 3);
++        } else {
++            qemu_log_mask(LOG_GUEST_ERROR,
++                          "bes.btss: raw HCI: type 0x%02x skipped\n", p[0]);
++            off++;
++            continue;
++        }
++        if (avail < need) {
++            break;
++        }
++        if (need > BES_BTSS_MSG_MAX) {
++            qemu_log_mask(LOG_GUEST_ERROR,
++                          "bes.btss: raw HCI: %u-byte packet exceeds mailbox\n",
++                          need);
++            off += need;
++            continue;
++        }
++        if (s->hci_ch < 0 || !btss_band_queue_free(s)) {
++            break;
++        }
++        if (p[0] == H4_EVT) {
++            bool done = false;
++
++            if (p[1] == HCI_EVT_CMD_COMPLETE && p[2] >= 3) {
++                uint16_t op = lduw_le_p(p + 4);
++
++                if (s->hci_busy && op == s->hci_inflight) {
++                    done = true;
++                }
++            } else if (p[1] == HCI_EVT_CMD_STATUS && p[2] >= 4) {
++                uint16_t op = lduw_le_p(p + 5);
++
++                if (s->hci_busy && op == s->hci_inflight) {
++                    done = true;
++                }
++            }
++            btss_event(s, BTSS_BAND, p[1], p + 3, p[2]);
++            if (done) {
++                raw_hci_cmd_done(s);
++            }
++        } else {
++            btss_band_acl(s, p, need);
++        }
++        off += need;
++    }
++    if (off) {
++        memmove(s->hbuf, s->hbuf + off, s->hlen - off);
++        s->hlen -= off;
++    }
++}
++
++static int raw_hci_can_receive(void *opaque)
++{
++    BesBtssState *s = opaque;
++
++    return sizeof(s->hbuf) - s->hlen;
++}
++
++static void raw_hci_receive(void *opaque, const uint8_t *buf, int size)
++{
++    BesBtssState *s = opaque;
++
++    size = MIN(size, (int)(sizeof(s->hbuf) - s->hlen));
++    memcpy(s->hbuf + s->hlen, buf, size);
++    s->hlen += size;
++    raw_hci_process(s);
++}
++
++static void raw_hci_event(void *opaque, QEMUChrEvent event)
++{
++    BesBtssState *s = opaque;
++
++    switch (event) {
++    case CHR_EVENT_OPENED:
++        s->hci_open = true;
++        s->hlen = 0;
++        raw_hci_clear_queue(s);
++        break;
++    case CHR_EVENT_CLOSED:
++        s->hci_open = false;
++        s->hlen = 0;
++        raw_hci_clear_queue(s);
++        break;
++    default:
++        break;
++    }
++}
++
++static void raw_hci_drained(BesBtssState *s)
++{
++    if (!s->hci_mode) {
++        return;
++    }
++    raw_hci_process(s);
++    qemu_chr_fe_accept_input(&s->hci);
++}
++
+ /* one MCU -> BT message */
+ static void btss_mcu_message(BesBtssState *s, int ch, uint8_t mbx,
+                              const uint8_t *data, unsigned len)
+@@ -709,10 +944,21 @@
+     switch (data[0]) {
+     case H4_CMD:
+         s->hci_ch = ch;
+-        btss_hci_command(s, BTSS_BAND, data, len);
++        if (s->hci_mode) {
++            if (!raw_hci_vendor_reply(s, data, len)) {
++                raw_hci_submit_cmd(s, data, len);
++            }
++        } else {
++            btss_hci_command(s, BTSS_BAND, data, len);
++        }
+         break;
+     case H4_ACL:
+-        btss_link_acl(s, BTSS_BAND, data, len);
++        if (s->hci_mode) {
++            s->hci_ch = ch;
++            raw_hci_write(s, data, len);
++        } else {
++            btss_link_acl(s, BTSS_BAND, data, len);
++        }
+         break;
+     default:
+         qemu_log_mask(LOG_UNIMP, "bes.btss: ch%d: H4 type 0x%02x "
+@@ -795,6 +1041,8 @@
+ 
+     memset(s->btcmu_regs, 0, sizeof(s->btcmu_regs));
+     memset(s->chan, 0, sizeof(s->chan));
++    s->hlen = 0;
++    raw_hci_clear_queue(s);
+     s->reply_us = s->latency_us;
+     timer_del(s->publish_timer);
+     btss_link_reset(s);
+@@ -817,6 +1065,12 @@
+                                     s);
+     s->reply_us = s->latency_us;
+     btss_link_realize(s, errp);
++    s->hci_mode = qemu_chr_fe_backend_connected(&s->hci);
++    if (s->hci_mode) {
++        qemu_chr_fe_set_handlers(&s->hci, raw_hci_can_receive,
++                                 raw_hci_receive, raw_hci_event, NULL, s,
++                                 NULL, true);
++    }
+ }
+ 
+ static void bes_btss_init(Object *obj)
+@@ -849,6 +1103,7 @@
+     DEFINE_PROP_STRING("bdaddr", BesBtssState, bdaddr_str[BTSS_BAND]),
+     DEFINE_PROP_STRING("peer-bdaddr", BesBtssState, bdaddr_str[BTSS_PEER]),
+     DEFINE_PROP_CHR("chardev", BesBtssState, radio),
++    DEFINE_PROP_CHR("hci-chardev", BesBtssState, hci),
+ };
+ 
+ static void bes_btss_class_init(ObjectClass *klass, const void *data)

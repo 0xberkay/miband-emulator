@@ -1,0 +1,53 @@
+--- a/include/hw/misc/bes_psram.h
++++ b/include/hw/misc/bes_psram.h
+@@ -33,6 +33,7 @@
+     uint8_t mr[32];             /* mode registers */
+     bool v6;                    /* best1700 MC v6 + PHY (see bes_psram.c) */
+     uint8_t vendor_id;          /* MR1[4:0] the PSRAM die reports */
++    uint8_t power_state;        /* REG_404 bits[19:15] */
+ };
+ 
+ #endif
+--- a/hw/misc/bes_psram.c
++++ b/hw/misc/bes_psram.c
+@@ -49,6 +49,11 @@
+  *            firmware sub_C0E51C0), bits[14:11] = WB fill level
+  *            (firmware sub_C0E51E0 waits for 0)
+  *
++ * On best1502p REG_404 bits[19:15] are the power state: 2 = asleep, and
++ * the sleep path (p65 0x36BC3C) spins until it reads 4 once the engine and
++ * the write buffer are idle. Commands finish at once here, so the machine
++ * sets property "power-state" to 4. A fast host rarely gets there.
++ *
+  * The PSRAM die answers MR1 with its vendor ID in bits[4:0] (property
+  * "vendor-id"; best1503's SiP PSRAMUHS is APMemory, 0x0D).
+  *
+@@ -100,6 +105,8 @@
+ {
+     uint32_t v = CMD_404_STATE_DONE;   /* BUSY=0, WB fill=0 */
+ 
++    v |= (uint32_t)(s->power_state & 0x1F) << 15;
++
+     if (s->mgr_rx_cnt - s->mgr_rx_pos == 0) {
+         v |= (1 << 1);   /* RXFIFO_R_EMPTY */
+     }
+@@ -309,6 +316,7 @@
+     DEFINE_PROP_UINT32("psram-size", BesPsramState, psram_size, 0),
+     DEFINE_PROP_BOOL("v6", BesPsramState, v6, false),
+     DEFINE_PROP_UINT8("vendor-id", BesPsramState, vendor_id, 0),
++    DEFINE_PROP_UINT8("power-state", BesPsramState, power_state, 0),
+ };
+ 
+ static void bes_psram_class_init(ObjectClass *klass, const void *data)
+--- a/hw/arm/best1503.c
++++ b/hw/arm/best1503.c
+@@ -901,6 +901,9 @@
+                              memory_region_get_ram_ptr(&psram));
+         qdev_prop_set_uint32(psramc, "psram-size", BEST1503_PSRAM_SIZE);
+         qdev_prop_set_uint8(psramc, "vendor-id", BEST1503_PSRAM_VENDOR);
++        if (g_str_equal(board->chip, "best1502p")) {
++            qdev_prop_set_uint8(psramc, "power-state", 4);
++        }
+         sysbus_realize_and_unref(SYS_BUS_DEVICE(psramc), &error_fatal);
+         sysbus_mmio_map(SYS_BUS_DEVICE(psramc), 0, BEST1503_PSRAM_PHY_BASE);
+         sysbus_mmio_map(SYS_BUS_DEVICE(psramc), 1, BEST1503_PSRAM_MC_BASE);

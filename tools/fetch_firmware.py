@@ -25,7 +25,7 @@ def sha256_of(path: pathlib.Path) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--model", action="append", choices=["o66", "p67", "q66"], help="only these models")
+    ap.add_argument("--model", action="append", help="only these models")
     ap.add_argument("--manifest", default=str(ROOT / "tools" / "firmware-manifest.json"))
     ap.add_argument("--dest", default=str(ROOT / "build" / "firmware"))
     args = ap.parse_args()
@@ -33,6 +33,9 @@ def main() -> int:
     manifest = json.loads(pathlib.Path(args.manifest).read_text())
     dest = pathlib.Path(args.dest)
     dest.mkdir(parents=True, exist_ok=True)
+    unknown = set(args.model or []) - set(manifest)
+    if unknown:
+        sys.exit(f"unknown model: {', '.join(sorted(unknown))} (known: {', '.join(manifest)})")
     for model in args.model or list(manifest):
         meta = manifest[model]
         target = dest / f"{model}.bin"

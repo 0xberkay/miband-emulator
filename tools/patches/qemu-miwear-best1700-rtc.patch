@@ -1,0 +1,74 @@
+--- a/hw/misc/bes_ispi.c
++++ b/hw/misc/bes_ispi.c
+@@ -107,6 +107,8 @@
+ #define PMU_REG_GPIO_IN1      0xBD    /* PMU GPIO 115..130 */
+ #define PMU_REG_GPIO_IRQ0     0xDE    /* interrupt status, 99..114 */
+ #define PMU_REG_GPIO_IRQ1     0xDF    /* interrupt status, 115..130 */
++#define PMU_REG_CALENDAR      0x17D   /* 1806P RTC, four BCD words */
++#define PMU_REG_POWERED       0x197   /* bit 11: not the first power up */
+ #define PMU_REG_GPIO_GROUP    0xBE    /* + group offset: clear, enable */
+ 
+ static const uint8_t pmu_gpio_group_off[4] = { 0, 6, 11, 17 };
+@@ -152,6 +154,10 @@
+                            (reg == PMU_REG_GPIO_IN0 ||
+                             reg == PMU_REG_GPIO_IN1)) {
+                     v = s->pmu_gpio_in >> (reg == PMU_REG_GPIO_IN1 ? 16 : 0);
++                } else if (ISPI_CS(s) == ISPI_CS_PMU &&
++                           reg >= PMU_REG_CALENDAR &&
++                           reg < PMU_REG_CALENDAR + 4) {
++                    v = bes_calendar(reg - PMU_REG_CALENDAR);
+                 } else if (ISPI_CS(s) == ISPI_CS_PMU && reg == 0x5E) {
+                     v = (v & ~0x204) | (s->ac_on ? 4 : 0) |
+                         (s->pwr_key ? 0x200 : 0);
+@@ -312,6 +318,8 @@
+     s->regs_slave[ISPI_CS_CHIPID][0] = 0x1700;  /* chip id 0x170 */
+     s->regs_slave[ISPI_CS_PMU][0] = 0x18F0;     /* metal id 0x18F */
+     s->regs_slave[ISPI_CS_PMU][1] = 0x0650;     /* PMU 1806P */
++    /* The host clock keeps time, so the firmware must not reset it to 2000. */
++    s->regs_slave[ISPI_CS_PMU][PMU_REG_POWERED] = 0x0800;
+     s->pmu_gpio_isr = 0;
+     bes_ispi_pmu_irq_update(s);
+ }
+--- a/hw/misc/bes_pmu.c
++++ b/hw/misc/bes_pmu.c
+@@ -230,15 +230,15 @@
+     return (n / 10) * 16 + n % 10;
+ }
+ 
+-static uint16_t bes_calendar(unsigned off)
++uint16_t bes_calendar(unsigned word)
+ {
+     struct tm t;
+     qemu_get_timedate(&t, 0);
+-    switch (off) {
+-    case 0x16: return bes_bcd((t.tm_year + 1900) % 100);
+-    case 0x15: return (t.tm_wday << 13) | (bes_bcd(t.tm_mon + 1) << 8) |
+-                      bes_bcd(t.tm_mday);
+-    case 0x14: return bes_bcd(t.tm_hour);
++    switch (word) {
++    case 3: return bes_bcd((t.tm_year + 1900) % 100);
++    case 2: return (t.tm_wday << 13) | (bes_bcd(t.tm_mon + 1) << 8) |
++                   bes_bcd(t.tm_mday);
++    case 1: return bes_bcd(t.tm_hour);
+     default: return (bes_bcd(t.tm_min) << 8) | bes_bcd(t.tm_sec);
+     }
+ }
+@@ -263,7 +263,7 @@
+             }
+         } else if (dev == BES_ISPI_DEV_PMU && page == 1 &&
+                    off >= 0x13 && off <= 0x16) {
+-            val = bes_calendar(off);
++            val = bes_calendar(off - 0x13);
+         } else if (dev == BES_ISPI_DEV_PMU && page == 0 && off == 0x50) {
+             val = 0xFF;     /* every channel has a finished conversion */
+         } else if (dev == BES_ISPI_DEV_PMU && page == 0 && off == 0x5e) {
+--- a/include/hw/misc/bes_pmu.h
++++ b/include/hw/misc/bes_pmu.h
+@@ -65,4 +65,7 @@
+ /* GPADC input (uV) to the PMU's 16-bit conversion code */
+ uint16_t bes_pmu_gpadc_code(uint32_t uv);
+ 
++/* BCD calendar of the host RTC: 0 min/sec, 1 hour, 2 weekday/month/day, 3 year */
++uint16_t bes_calendar(unsigned word);
++
+ #endif

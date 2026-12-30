@@ -1,0 +1,79 @@
+--- a/hw/arm/bes_board.c
++++ b/hw/arm/bes_board.c
+@@ -840,6 +840,22 @@
+     bes_battery_apply(bms);
+ }
+ 
++static void bes_set_ntc_mv(Object *obj, Visitor *v, const char *name,
++                           void *opaque, Error **errp)
++{
++    BesPmuState *pmu = BES_MACHINE(obj)->battery.pmu;
++    uint16_t mv;
++
++    if (!visit_type_uint16(v, name, &mv, errp)) {
++        return;
++    }
++    if (!pmu || mv > 1800) {
++        error_setg(errp, "NTC requires a running PMU and 0..1800 mV");
++        return;
++    }
++    bes_pmu_set_gpadc_uv(pmu, 5, mv * 1000);
++}
++
+ static bool bes_get_battery_charging(Object *obj, Error **errp)
+ {
+     return BES_MACHINE(obj)->battery_charging;
+@@ -1098,6 +1114,8 @@
+                                           "or the cell voltage the "
+                                           "firmware's soft gauge reads it "
+                                           "from");
++    object_class_property_add(oc, "ntc-mv", "uint16", NULL, bes_set_ntc_mv,
++                              NULL, NULL);
+     object_class_property_add_bool(oc, "battery-charging",
+                                    bes_get_battery_charging,
+                                    bes_set_battery_charging);
+--- a/hw/misc/bes_pmu.c
++++ b/hw/misc/bes_pmu.c
+@@ -72,6 +72,7 @@
+ #include "qemu/osdep.h"
+ #include "qemu/log.h"
+ #include "qemu/timer.h"
++#include "system/rtc.h"
+ #include "hw/core/irq.h"
+ #include "hw/core/qdev-properties.h"
+ #include "hw/misc/bes_pmu.h"
+@@ -224,6 +225,24 @@
+     return extract32(s->sspcr1, 7, 4);
+ }
+ 
++static unsigned bes_bcd(unsigned n)
++{
++    return (n / 10) * 16 + n % 10;
++}
++
++static uint16_t bes_calendar(unsigned off)
++{
++    struct tm t;
++    qemu_get_timedate(&t, 0);
++    switch (off) {
++    case 0x16: return bes_bcd((t.tm_year + 1900) % 100);
++    case 0x15: return (t.tm_wday << 13) | (bes_bcd(t.tm_mon + 1) << 8) |
++                      bes_bcd(t.tm_mday);
++    case 0x14: return bes_bcd(t.tm_hour);
++    default: return (bes_bcd(t.tm_min) << 8) | bes_bcd(t.tm_sec);
++    }
++}
++
+ static void bes_pmu_exec(BesPmuState *s, uint32_t cmd)
+ {
+     unsigned dev = bes_pmu_dev(s);
+@@ -242,6 +261,9 @@
+                  BES_PMU_SEQ_START) == BES_PMU_SEQ_START) {
+                 val |= BES_PMU_SEQ_DONE;
+             }
++        } else if (dev == BES_ISPI_DEV_PMU && page == 1 &&
++                   off >= 0x13 && off <= 0x16) {
++            val = bes_calendar(off);
+         } else if (dev == BES_ISPI_DEV_PMU && page == 0 && off == 0x50) {
+             val = 0xFF;     /* every channel has a finished conversion */
+         } else if (dev == BES_ISPI_DEV_PMU && page == 0 && off == 0x5e) {

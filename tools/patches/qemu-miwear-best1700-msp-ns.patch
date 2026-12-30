@@ -1,0 +1,15 @@
+--- a/hw/arm/best1700.c
++++ b/hw/arm/best1700.c
+@@ -670,6 +670,12 @@
+     if (g_tee) {
+         /* 有 TEE：CPU 以安全态从 TEE 入口启动（bootvec），由 TEE 配置
+          * SAU/ITNS 并把 AP 拉进非安全态，与真机一致 */
++        /*
++         * The TEE enters the AP without ever writing MSP_NS. A secure timer
++         * interrupt taken before the AP's own "msr msp" would then stack at
++         * address 0 and end in a BusFault panic (common on slow hosts).
++         */
++        env->v7m.other_ss_msp = g_img->msp;
+         return;
+     }
+ 

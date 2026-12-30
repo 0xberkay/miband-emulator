@@ -1,0 +1,13 @@
+--- a/hw/arm/best1503.c
++++ b/hw/arm/best1503.c
+@@ -372,4 +372,9 @@
+     qdev_connect_clock_in(armv7m, "cpuclk", sysclk);
+-    qdev_connect_clock_in(armv7m, "refclk", sysclk);
++    /* The firmware (n66, n67, o66, p65) sets CLKSOURCE=0 and reloads SysTick
++     * with 15/16 for a millisecond tick. SYSCLK here means a tick every few
++     * microseconds, which starves the boot tasks on a slow host. */
++    Clock *refclk = clock_new(OBJECT(machine), "SYSTICK_REFCLK");
++    clock_set_hz(refclk, BEST1503_AON_TIMER_FRQ);
++    qdev_connect_clock_in(armv7m, "refclk", refclk);
+     object_property_set_link(OBJECT(armv7m), "memory",
+                              OBJECT(sysmem), &error_fatal);

@@ -46,7 +46,39 @@ if [[ ! -d "$WORK/qemu-src" ]]; then
     cp -a --reflink=auto "$QEMU_SRC" "$WORK/qemu-src.tmp"
     rm -rf "$WORK/qemu-src.tmp/.git"
     patch -s -p1 -d "$WORK/qemu-src.tmp" < "$HERE/patches/qemu-miwear-partial-nand.patch"
+    patch -s -p1 -d "$WORK/qemu-src.tmp" < "$HERE/patches/qemu-miwear-raw-hci.patch"
     mv "$WORK/qemu-src.tmp" "$WORK/qemu-src"
+elif ! grep -q 'hci-chardev' "$WORK/qemu-src/include/hw/misc/bes_btss.h"; then
+    echo "Applying raw-HCI patch to existing $WORK/qemu-src ..."
+    patch -s -p1 -d "$WORK/qemu-src" < "$HERE/patches/qemu-miwear-raw-hci.patch"
+fi
+
+if ! grep -q 'SYSTICK_REFCLK' "$WORK/qemu-src/hw/arm/best1503.c"; then
+    patch -s -p1 -d "$WORK/qemu-src" < "$HERE/patches/qemu-miwear-o66-systick.patch"
+fi
+
+if ! grep -q 'bes_calendar' "$WORK/qemu-src/hw/misc/bes_pmu.c"; then
+    patch -s -p1 -d "$WORK/qemu-src" < "$HERE/patches/qemu-miwear-clock-sensors.patch"
+fi
+
+if ! grep -q 'PMU_REG_CALENDAR' "$WORK/qemu-src/hw/misc/bes_ispi.c"; then
+    patch -s -p1 -d "$WORK/qemu-src" < "$HERE/patches/qemu-miwear-best1700-rtc.patch"
+fi
+
+if ! grep -q 'enters the AP without ever writing MSP_NS' "$WORK/qemu-src/hw/arm/best1700.c"; then
+    patch -s -p1 -d "$WORK/qemu-src" < "$HERE/patches/qemu-miwear-best1700-msp-ns.patch"
+fi
+
+if ! grep -q 'relies on two properties of its own' "$WORK/qemu-src/hw/misc/bes_btss.c"; then
+    patch -s -p1 -d "$WORK/qemu-src" < "$HERE/patches/qemu-miwear-best1700-raw-hci.patch"
+fi
+
+if ! grep -q 'A supervision period' "$WORK/qemu-src/hw/misc/bes_pmu.c"; then
+    patch -s -p1 -d "$WORK/qemu-src" < "$HERE/patches/qemu-miwear-slow-host-wdt.patch"
+fi
+
+if ! grep -q '"power-state"' "$WORK/qemu-src/hw/misc/bes_psram.c"; then
+    patch -s -p1 -d "$WORK/qemu-src" < "$HERE/patches/qemu-miwear-best1502p-psram-sleep.patch"
 fi
 
 if [[ ! -d "$WORK/x86_64/usr" || ! -d "$WORK/aarch64/usr" ]]; then
@@ -130,7 +162,17 @@ EOF
     ninja -j"$JOBS" qemu-system-arm > "$sys/ninja.log" 2>&1 \
         || { grep -E 'error:|undefined symbol|FAILED:' "$sys/ninja.log" | head -25; exit 1; }
     llvm-strip -o "$sys/libbandqemu.so" qemu-system-arm
-    mkdir -p "$ROOT/app/src/main/jniLibs/$arch"
-    cp "$sys/libbandqemu.so" "$ROOT/app/src/main/jniLibs/$arch/libbandqemu.so"
-    echo "  -> app/src/main/jniLibs/$arch/libbandqemu.so"
+    case "$arch" in
+        aarch64) abi=arm64-v8a ;;
+        x86_64) abi=x86_64 ;;
+        *) echo "unsupported architecture: $arch" >&2; exit 2 ;;
+    esac
+    mkdir -p "$ROOT/app/src/main/jniLibs/$abi"
+    cp "$sys/libbandqemu.so" "$ROOT/app/src/main/jniLibs/$abi/libbandqemu.so"
+    echo "  -> app/src/main/jniLibs/$abi/libbandqemu.so"
+
+    echo "Compiling Bluetooth relay for $arch ..."
+    "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/$arch-linux-android30-clang" \
+        -static -O2 -s -o "$ROOT/app/src/main/jniLibs/$abi/libh4relay.so" "$HERE/h4relay.c"
+    echo "  -> app/src/main/jniLibs/$abi/libh4relay.so"
 done

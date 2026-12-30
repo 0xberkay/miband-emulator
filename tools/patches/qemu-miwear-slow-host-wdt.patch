@@ -1,0 +1,17 @@
+--- a/hw/misc/bes_pmu.c
++++ b/hw/misc/bes_pmu.c
+@@ -107,6 +107,14 @@
+         s->regs[BES_ISPI_DEV_PMU][0][BES_PMU_REG_WDT_IRQ_TIMER] +
+         s->regs[BES_ISPI_DEV_PMU][0][BES_PMU_REG_WDT_RESET_TIMER];
+ 
++    /*
++     * A supervision period (p65: 30 s, not fed while it scans the NAND) is
++     * sized for the real CPU; a phone needs longer and would reset forever.
++     * Short periods are deliberate resets (pmu_shutdown) and stay exact.
++     */
++    if (period_ms >= 10000) {
++        period_ms *= 20;
++    }
+     if ((cfg & 0x180) == 0x180 && period_ms) {
+         timer_mod(s->wdt_timer,
+                   qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL) + period_ms);
