@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BandStudio — Watch Faces banner</title>
+<style>
+  @font-face { font-family: "Barlow"; src: url("assets/barlow_medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+  @font-face { font-family: "Barlow"; src: url("assets/barlow_semibold.ttf") format("truetype"); font-weight: 600 900; font-display: swap; }
+  :root {
+    --bg: #0b0d10;
+    --bg2: #14171c;
+    --ink: #f4f6f8;
+    --muted: #9aa3ad;
+    --orange: #ff7a1a;
+    --orange2: #ff9d4d;
+    --line: rgba(255,255,255,.09);
+    --play-url: url("https://play.google.com/store/apps/details?id=com.zbd.bandstudio");
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    min-height: 100%;
+    background: #060708;
+    display: grid;
+    place-items: center;
+    font-family: "Barlow", "Inter", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  }
+
+  /* ===== Banner frame (1200 x 628, scales down on small screens) ===== */
+  .banner {
+    position: relative;
+    width: 1200px;
+    height: 628px;
+    display: block;
+    overflow: hidden;
+    border-radius: 28px;
+    color: var(--ink);
+    text-decoration: none;
+    background:
+      radial-gradient(900px 520px at 78% 38%, rgba(255,122,26,.22), transparent 62%),
+      radial-gradient(700px 480px at 8% 108%, rgba(255,122,26,.10), transparent 60%),
+      linear-gradient(135deg, #111419 0%, #0b0d10 46%, #12151a 100%);
+    box-shadow: 0 30px 80px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.07);
+    transform-origin: center center;
+    transition: transform .25s ease, box-shadow .25s ease;
+    cursor: pointer;
+    isolation: isolate;
+  }
+  .banner:hover { box-shadow: 0 34px 90px rgba(255,122,26,.22), inset 0 0 0 1px rgba(255,122,26,.35); }
+  .banner:focus-visible { outline: 3px solid var(--orange); outline-offset: 4px; }
+
+  /* dotted texture */
+  .banner::before {
+    content: "";
+    position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px);
+    background-size: 26px 26px;
+    mask-image: radial-gradient(900px 620px at 25% 40%, #000 10%, transparent 78%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  /* top highlight line */
+  .banner::after {
+    content: "";
+    position: absolute; inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgba(255,255,255,.10), transparent 18%);
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .copy {
+    position: absolute;
+    left: 64px; top: 58px;
+    width: 600px;
+    z-index: 4;
+  }
+
+  .brand { display: flex; align-items: center; gap: 18px; }
+  .app-icon {
+    width: 76px; height: 76px;
+    border-radius: 20px;
+    background: #131313;
+    box-shadow: 0 12px 28px rgba(0,0,0,.45), inset 0 0 0 1px rgba(0,0,0,.08);
+    overflow: hidden;
+    flex: none;
+  }
+  .app-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .brand-text .name {
+    font-size: 39px;
+    font-weight: 800;
+    letter-spacing: -1.2px;
+    line-height: 1;
+  }
+  .brand-text .name span { color: var(--orange); }
+  .brand-text .tag {
+    margin-top: 7px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 2.6px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .headline {
+    margin-top: 38px;
+    font-size: 58px;
+    line-height: 1.02;
+    font-weight: 800;
+    letter-spacing: -2.4px;
+  }
+  .headline em {
+    font-style: normal;
+    background: linear-gradient(100deg, #ff9d4d 0%, #ff7a1a 45%, #ff5c00 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .subhead {
+    margin-top: 18px;
+    font-size: 20px;
+    line-height: 1.45;
+    color: #b8c0c9;
+    max-width: 520px;
+    font-weight: 500;
+  }
+
+  .cta-row { display: flex; align-items: center; gap: 16px; margin-top: 34px; }
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 28px 16px 22px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ff8f33, #ff6a00);
+    color: #1a0c00;
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -.2px;
+    box-shadow: 0 14px 34px rgba(255,106,0,.42), inset 0 1px 0 rgba(255,255,255,.45);
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .banner:hover .cta { transform: translateY(-2px); box-shadow: 0 18px 42px rgba(255,106,0,.55), inset 0 1px 0 rgba(255,255,255,.45); }
+  .cta svg { width: 22px; height: 22px; flex: none; }
+  .cta .chev { width: 16px; height: 16px; opacity: .75; }
+  .play-note { font-size: 13.5px; font-weight: 600; line-height: 1.35; color: #9aa3ad; }
+  .play-note b { color: #e9edf2; display: block; font-weight: 700; font-size: 14.5px; }
+
+  .stats { display: flex; gap: 10px; margin-top: 30px; flex-wrap: wrap; }
+  .pill {
+    font-size: 13.5px; font-weight: 700; letter-spacing: .2px;
+    color: #cfd6de;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,.04);
+    backdrop-filter: blur(6px);
+  }
+  .pill b { color: #ffb27a; }
+
+  /* ===== Right-hand visual ===== */
+  .visual {
+    position: absolute;
+    right: -40px; top: 0;
+    width: 640px; height: 628px;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* big soft orange orb behind the watch */
+  .orb {
+    position: absolute; right: 120px; top: 130px;
+    width: 340px; height: 340px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffb066, #ff7a1a 42%, #c94b00 78%);
+    filter: blur(2px);
+    opacity: .9;
+    box-shadow: 0 0 120px rgba(255,122,26,.5);
+  }
+  .ring {
+    position: absolute; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.10);
+  }
+
+  /* Rectangular smart-band face (Band 10) */
+  .band {
+    position: absolute;
+    right: 156px; top: 78px;
+    width: 292px; height: 472px;
+    border-radius: 52px;
+    background: linear-gradient(160deg, #2b3038, #0d0f12 55%);
+    box-shadow: 0 40px 80px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.10), inset 0 2px 2px rgba(255,255,255,.14);
+    transform: rotate(7deg);
+    padding: 28px 24px;
+    display: flex; flex-direction: column;
+    animation: float 7s ease-in-out infinite;
+  }
+  .band-screen {
+    flex: 1;
+    border-radius: 38px;
+    background:
+      radial-gradient(260px 220px at 70% 18%, rgba(255,122,26,.35), transparent 62%),
+      linear-gradient(165deg, #161a20 0%, #050607 70%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), inset 0 0 30px rgba(0,0,0,.9);
+    position: relative;
+    overflow: hidden;
+    padding: 26px 22px;
+  }
+  .face-time {
+    font-size: 66px; font-weight: 800; letter-spacing: -3.5px; line-height: .95;
+    color: #fff; text-shadow: 0 4px 24px rgba(255,122,26,.4);
+  }
+  .face-time small { font-size: 26px; color: var(--orange2); letter-spacing: 0; margin-left: 2px; }
+  .face-date { margin-top: 8px; font-size: 14px; font-weight: 600; letter-spacing: 1.6px; color: #aeb7c2; text-transform: uppercase; }
+  .face-arcs { position: absolute; left: 22px; right: 22px; bottom: 74px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .arc { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; position: relative; }
+  .arc::before {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(var(--orange) var(--p, 70%), rgba(255,255,255,.10) 0);
+    -webkit-mask: radial-gradient(circle, transparent 56%, #000 58%);
+    mask: radial-gradient(circle, transparent 56%, #000 58%);
+  }
+  .arc.cool::before { background: conic-gradient(#48c6ef var(--p, 55%), rgba(255,255,255,.10) 0); }
+  .arc span { font-size: 12px; font-weight: 800; color: #fff; z-index: 1; }
+  .face-meta { position: absolute; left: 22px; right: 22px; bottom: 22px; display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #7f8894; }
+  .face-meta i { font-style: normal; color: var(--orange2); }
+
+  /* second face: small round floating card with analog face */
+  .round-face {
+    position: absolute;
+    right: 26px; top: 300px;
+    width: 196px; height: 196px;
+    border-radius: 50%;
+    background: linear-gradient(160deg, #2d323a, #0b0d10 60%);
+    box-shadow: 0 30px 60px rgba(0,0,0,.65), inset 0 0 0 1px rgba(255,255,255,.12);
+    display: grid; place-items: center;
+    transform: rotate(-8deg);
+    animation: float 8s ease-in-out infinite reverse;
+  }
+  .dial {
+    width: 152px; height: 152px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 45%, #1b1f26, #0a0c0f 75%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+    position: relative;
+  }
+  .tick { position: absolute; left: 50%; top: 8px; width: 4px; height: 12px; margin-left: -2px; border-radius: 4px; background: #e9edf2; transform-origin: 50% 68px; }
+  .tick.major { background: #131313; height: 15px; }
+  .hand { position: absolute; left: 50%; bottom: 50%; transform-origin: 50% 100%; border-radius: 999px; }
+  .hand.hour { width: 6px; height: 40px; margin-left: -3px; background: #f1f4f7; transform: rotate(52deg); }
+  .hand.min { width: 4px; height: 58px; margin-left: -2px; background: #ff7a1a; transform: rotate(148deg); }
+  .hand.sec { width: 2px; height: 62px; margin-left: -1px; background: #ffffff; transform: rotate(0deg); animation: spin 12s linear infinite; }
+  .pin { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 4px #0a0c0f; }
+
+  /* floating UI chip */
+  .chip {
+    position: absolute;
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 11px 16px;
+    border-radius: 14px;
+    font-size: 14px; font-weight: 700; color: #e9edf2;
+    background: rgba(20,23,28,.82);
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 14px 30px rgba(0,0,0,.45);
+    backdrop-filter: blur(10px);
+    animation: float 6s ease-in-out infinite;
+    z-index: 6;
+  }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 12px #3ddc84; }
+  .chip.c1 { right: 470px; top: 150px; animation-delay: -1.5s; }
+  .chip.c2 { right: 58px; top: 92px; animation-delay: -3s; }
+  .chip.c2 .dot { background: var(--orange); box-shadow: 0 0 12px var(--orange); }
+  .chip.c3 { right: 352px; bottom: 82px; animation-delay: -4s; }
+  .chip.c3 .dot { background: #48c6ef; box-shadow: 0 0 12px #48c6ef; }
+
+  @keyframes float { 0%,100% { translate: 0 0; } 50% { translate: 0 -12px; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .band, .round-face, .chip, .hand.sec { animation: none; }
+  }
+
+  /* responsive scaling wrapper */
+  .stage { width: 100vw; display: grid; place-items: center; padding: 16px; }
+  @media (max-width: 1240px) {
+    .stage { padding: 0; }
+    .banner { border-radius: 0; transform: scale(calc(100vw / 1200)); }
+    .stage { height: calc(100vw * 628 / 1200 + 0px); }
+  }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <!-- Whole banner is clickable and opens Google Play in a new tab -->
+    <a class="banner" id="banner"
+       href="https://play.google.com/store/apps/details?id=com.zbd.bandstudio"
+       target="_blank" rel="noopener"
+       aria-label="BandStudio: Watch Faces — Google Play'de aç">
+
+      <div class="copy">
+        <div class="brand">
+          <div class="app-icon"><img src="assets/icon.png" alt="BandStudio icon"></div>
+          <div class="brand-text">
+            <div class="name">Band<span>Studio</span></div>
+            <div class="tag">Watch Faces</div>
+          </div>
+        </div>
+
+        <h1 class="headline">Kendi <em>watch face</em>'ini tasarla.</h1>
+        <p class="subhead">157 şablon, katmanlı editör, animasyon ve bilek oyunları.
+          Smart Band 10 &amp; 10 Pro'ya kablosuz gönder.</p>
+
+        <div class="cta-row">
+          <span class="cta" id="cta">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.6 2.3c-.4.4-.6 1-.6 1.7v16c0 .7.2 1.3.6 1.7l.1.1 9-9v-.2l-9.1-8.9v-.4zm12.1 6.1L13.7 6.5 12 4.8l-7.5 7.5 2.5 2.5 7.5-7.5.2-.2 1.1 1.3zm0 7.2-.2-.2-7.5 7.5 7.5-7.5 2.2 1.3c.8.5.8 1.3 0 1.8l-2.7 1.5-1.1-1.3 1.8-1.1-1.8-1.1 1.8-1.1z"/></svg>
+            Watch Faces
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </span>
+          <div class="play-note">
+            <b>Google Play'de ücretsiz</b>
+            Hemen indir · Android 12+
+          </div>
+        </div>
+
+        <div class="stats">
+          <span class="pill"><b>157</b> şablon</span>
+          <span class="pill"><b>Katmanlı</b> editör</span>
+          <span class="pill"><b>Animasyon</b> + oyunlar</span>
+          <span class="pill"><b>Çevrimdışı</b></span>
+        </div>
+      </div>
+
+      <div class="visual" aria-hidden="true">
+        <div class="orb"></div>
+        <div class="ring" style="width:460px;height:460px;right:84px;top:84px"></div>
+        <div class="ring" style="width:600px;height:600px;right:14px;top:14px;border-color:rgba(255,255,255,.05)"></div>
+
+        <div class="chip c1"><span class="dot"></span> Animasyon</div>
+        <div class="chip c2"><span class="dot"></span> 157 şablon</div>
+        <div class="chip c3"><span class="dot"></span> Bilek oyunları</div>
+
+        <div class="band">
+          <div class="band-screen">
+            <div class="face-time">10:09<small>42</small></div>
+            <div class="face-date">Cumartesi · 12 Ekim</div>
+            <div class="face-arcs">
+              <div class="arc" style="--p:78%"><span>78</span></div>
+              <div class="arc cool" style="--p:64%"><span>64</span></div>
+              <div class="arc" style="--p:92%"><span>92</span></div>
+            </div>
+            <div class="face-meta"><i>ZBD</i><span>♥ 72</span><span>4.2K</span></div>
+          </div>
+        </div>
+
+        <div class="round-face">
+          <div class="dial">
+            <div class="tick" style="transform:rotate(30deg)"></div>
+            <div class="tick" style="transform:rotate(60deg)"></div>
+            <div class="tick major" style="transform:rotate(90deg)"></div>
+            <div class="tick" style="transform:rotate(120deg)"></div>
+            <div class="tick" style="transform:rotate(150deg)"></div>
+            <div class="tick major" style="transform:rotate(180deg)"></div>
+            <div class="tick" style="transform:rotate(210deg)"></div>
+            <div class="tick" style="transform:rotate(240deg)"></div>
+            <div class="tick major" style="transform:rotate(270deg)"></div>
+            <div class="tick" style="transform:rotate(300deg)"></div>
+            <div class="tick" style="transform:rotate(330deg)"></div>
+            <div class="tick major" style="transform:rotate(0deg)"></div>
+            <div class="hand hour"></div>
+            <div class="hand min"></div>
+            <div class="hand sec"></div>
+            <div class="pin"></div>
+          </div>
+        </div>
+      </div>
+    </a>
+  </div>
+
+  <script>
+    // Keep the CTA explicitly routing to the same Play Store listing,
+    // even if the file is embedded with a different base URL.
+    const PLAY_URL = "https://play.google.com/store/apps/details?id=com.zbd.bandstudio";
+    document.getElementById("cta")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      window.open(PLAY_URL, "_blank", "noopener");
+    });
+  </script>
+</body>
+</html>
