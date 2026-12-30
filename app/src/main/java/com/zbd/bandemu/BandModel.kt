@@ -3,7 +3,7 @@ package com.zbd.bandemu
 import android.content.Context
 import java.io.File
 
-/** One emulated Xiaomi Smart Band model. Board profiles mirror qemu-miwear. */
+/** One emulated Xiaomi wearable. Board profiles mirror qemu-miwear. */
 enum class BandModel(
     val id: String,
     val board: String,
@@ -11,14 +11,53 @@ enum class BandModel(
     val height: Int,
     /** Corner radius as a fraction of the rendered screen width. */
     val cornerFraction: Float,
-    val accent: Int,
     val nameRes: Int,
-    val descriptionRes: Int,
+    val shortNameRes: Int,
+    /** Rendered artwork in assets/ui, and the lit panel's share of the front render. */
+    val art: String,
+    val panelWidth: Float,
+    val panelHeight: Float,
+    /** Width of the case as a share of the front render. */
+    val caseWidth: Float,
+    /** Linear RGB of the strap in the 3D view. */
+    val strap: FloatArray,
     val firmware: String,
+    /** Public OTA package downloaded at first launch. */
+    val firmwareUrl: String,
+    val firmwareSha256: String,
+    /**
+     * Identity format: "raw" record (n66/o66), "littlefs" /misc partition (p67/q66),
+     * "flash1k" record (n67), "record256" (p65/q65), "sensor" for the sensor hub's NOR (q63).
+     */
+    val factory: String,
+    val norOffset: Int,
+    /**
+     * "resource" streams vela_resource.bin; "system" builds a YAFFS2 /system from an OTA zip and
+     * "tree" from the Band 9 Pro container; "emmc" builds a partitioned eMMC image instead of NAND.
+     */
+    val nand: String,
+    val resourceName: String?,
+    val appNvOffset: Int?,
     /** Identity written into the factory record of the runtime NOR image. */
     val mac: String,
     val did: String,
     val psn: String,
+    /** First NAND page of the YAFFS2 /data partition that carries persist.db, if any. */
+    val dataFirstPage: Int? = null,
+    /** Further OTA files QEMU expects next to vela_ap.bin. */
+    val coreImages: List<String> = emptyList(),
+    /** Skips the first-use tutorial. */
+    val skipTutorial: Boolean = false,
+    /** Typical boot time on a phone; watch models are extrapolated from desktop runs. */
+    val bootSeconds: Int,
+    /** Boots too slowly to predict; the screen is sampled less often so the guest gets more time. */
+    val slowBoot: Boolean = false,
+    /** Hardware buttons. Such models ignore a double tap while dark and wake on the home key. */
+    val hasKeys: Boolean = false,
+    /** Default battery thermistor voltage on GPADC channel 5; null when wired differently. */
+    val ntcMv: Int? = null,
+    /** Free space needed for the download and one runtime pack. */
+    val storageMb: Int,
 ) {
     BAND10(
         id = "o66",
@@ -26,13 +65,29 @@ enum class BandModel(
         width = 212,
         height = 520,
         cornerFraction = 0.5f,
-        accent = 0xFFFF9F0A.toInt(),
         nameRes = R.string.model_band10,
-        descriptionRes = R.string.model_band10_desc,
+        shortNameRes = R.string.model_band10_short,
+        art = "band10",
+        panelWidth = 1.80f / 3.9f,
+        panelHeight = 4.415f / 7.4f,
+        caseWidth = 2.25f / 3.9f,
+        strap = floatArrayOf(0.014f, 0.014f, 0.016f),
         firmware = "3.1.33",
+        firmwareUrl = "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.o66cn-v3.1.33-838d70cc/miwear.watch.o66cn_v3.1.33_full_1426746f.bin",
+        firmwareSha256 = "1426746fd27162496363d7a80b1a7b0ff803db71a719089f9de9c66ec75c1b2f",
+        factory = "raw",
+        norOffset = 16368 * 512,
+        nand = "system",
+        resourceName = null,
+        appNvOffset = null,
         mac = "02:00:00:10:00:00",
         did = "150300010",
         psn = "QEMU10BAND000001",
+        dataFirstPage = 65536,
+        bootSeconds = 210,
+        slowBoot = true,
+        ntcMv = 450,
+        storageMb = 250,
     ),
     BAND10PRO(
         id = "p67",
@@ -40,13 +95,27 @@ enum class BandModel(
         width = 336,
         height = 480,
         cornerFraction = 48f / 336f,
-        accent = 0xFF7B8CFF.toInt(),
         nameRes = R.string.model_band10pro,
-        descriptionRes = R.string.model_band10pro_desc,
+        shortNameRes = R.string.model_band10pro_short,
+        art = "band10pro",
+        panelWidth = 2.60f / 3.9f,
+        panelHeight = 3.714f / 7.4f,
+        caseWidth = 3.02f / 3.9f,
+        strap = floatArrayOf(0.030f, 0.052f, 0.110f),
         firmware = "3.101.043",
+        firmwareUrl = "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.p67cn-v3.101.043-c07896c1/miwear.watch.p67cn_v3.101.043_full_a4ce8564.bin",
+        firmwareSha256 = "a4ce8564778624f8287ea91015867dc1725b649fbc10f2c4fa4b6813af7bc4d9",
+        factory = "littlefs",
+        norOffset = 32512 * 512,
+        nand = "resource",
+        resourceName = "vela_resource.bin",
+        appNvOffset = 32256 * 512,
         mac = "02:00:00:10:00:01",
         did = "1000000010",
         psn = "QEMU10P00000001",
+        bootSeconds = 60,
+        ntcMv = 250,
+        storageMb = 350,
     ),
     BAND11(
         id = "q66",
@@ -54,31 +123,196 @@ enum class BandModel(
         width = 212,
         height = 520,
         cornerFraction = 0.5f,
-        accent = 0xFF5AC8FA.toInt(),
         nameRes = R.string.model_band11,
-        descriptionRes = R.string.model_band11_desc,
+        shortNameRes = R.string.model_band11_short,
+        art = "band11",
+        panelWidth = 1.80f / 3.9f,
+        panelHeight = 4.415f / 7.4f,
+        caseWidth = 2.25f / 3.9f,
+        strap = floatArrayOf(0.86f, 0.13f, 0.008f),
         firmware = "4.100.139",
+        firmwareUrl = "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.q66nfc-v4.100.139-ec75ed22/miwear.watch.q66nfc_v4.100.139_full_a02b7af5.bin",
+        firmwareSha256 = "a02b7af5959e1bb98d35a5b98dca075dd0aa8a4e02ebe00b8d6f7ec1fe9a1c16",
+        factory = "littlefs",
+        norOffset = 32256 * 512,
+        nand = "resource",
+        resourceName = "vela_resource.bin",
+        appNvOffset = 32512 * 512,
         mac = "02:00:00:11:00:01",
         did = "1000000011",
         psn = "QEMU11NFC000001",
+        bootSeconds = 26,
+        ntcMv = 450,
+        storageMb = 250,
+    ),
+    BAND9(
+        id = "n66",
+        board = "n66",
+        width = 192,
+        height = 490,
+        cornerFraction = 0.5f,
+        nameRes = R.string.model_band9,
+        shortNameRes = R.string.model_band9_short,
+        // Band 9 shares the Band 10 chassis render, with its smaller panel mapped in.
+        art = "band10",
+        panelWidth = (1.80f * 192f / 212f) / 3.9f,
+        panelHeight = (4.415f * 490f / 520f) / 7.4f,
+        caseWidth = (2.25f * 192f / 212f) / 3.9f,
+        strap = floatArrayOf(0.014f, 0.014f, 0.016f),
+        firmware = "3.1.35",
+        firmwareUrl = "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.n66nfc-v3.1.35-ae4d18d6/miwear.watch.n66nfc_v3.1.35_full_7e4e76d4.bin",
+        firmwareSha256 = "7e4e76d4b5b055eb0131698224ea65079de1e6bdcfe97fc07e94a67cc5632ebe",
+        factory = "raw",
+        norOffset = 16368 * 512,
+        nand = "system",
+        resourceName = null,
+        appNvOffset = null,
+        mac = "02:00:00:09:00:00",
+        did = "150300009",
+        psn = "QEMU09BAND000001",
+        dataFirstPage = 65536,
+        bootSeconds = 180,
+        slowBoot = true,
+        ntcMv = 450,
+        storageMb = 250,
+    ),
+    BAND9PRO(
+        id = "n67",
+        board = "n67",
+        width = 336,
+        height = 480,
+        cornerFraction = 48f / 336f,
+        nameRes = R.string.model_band9pro,
+        shortNameRes = R.string.model_band9pro_short,
+        art = "band9pro",
+        panelWidth = 2.54f / 3.9f,
+        panelHeight = 3.63f / 7.4f,
+        caseWidth = 3.25f / 3.9f,
+        strap = floatArrayOf(0.42f, 0.43f, 0.45f),
+        firmware = "3.1.190",
+        firmwareUrl = "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.n67cn-v3.1.190-5a75fc0d/miwear.watch.n67cn_v3.1.190_full_77174e6a.bin",
+        firmwareSha256 = "77174e6a39987ba6820796c3a20987c02fd3853fda0b85560bd5bddfad22deb4",
+        factory = "flash1k",
+        norOffset = 0x7C000,
+        nand = "tree",
+        resourceName = null,
+        appNvOffset = null,
+        mac = "02:00:00:09:00:01",
+        did = "150300019",
+        psn = "QEMU09PRO0000001",
+        dataFirstPage = 57600,
+        skipTutorial = true,
+        bootSeconds = 60,
+        storageMb = 250,
+    ),
+    WATCH6(
+        id = "p65",
+        board = "p65",
+        width = 432,
+        height = 514,
+        cornerFraction = 0.24f,
+        nameRes = R.string.model_watch6,
+        shortNameRes = R.string.model_watch6_short,
+        art = "watch6",
+        panelWidth = 2.70f / 3.9f,
+        panelHeight = 3.2125f / 7.4f,
+        caseWidth = 3.24f / 3.9f,
+        strap = floatArrayOf(0.014f, 0.014f, 0.016f),
+        firmware = "3.100.043",
+        firmwareUrl = "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.p65-v3.100.043-5f6695f4/miwear.watch.p65_v3.100.043_full_662aa7db.bin",
+        firmwareSha256 = "662aa7db5dd7ec98c4b7da0f7bec3066478ff45563c57b4cf3f16a2558cbc987",
+        factory = "record256",
+        norOffset = 0xCC0000,
+        nand = "resource",
+        resourceName = "vela_resource.bin",
+        appNvOffset = null,
+        mac = "02:00:00:65:00:01",
+        did = "1000000065",
+        psn = "QEMU15020000000065",
+        dataFirstPage = 112640,
+        coreImages = listOf("vela_sensor.bin"),
+        skipTutorial = true,
+        bootSeconds = 150,
+        hasKeys = true,
+        storageMb = 450,
+    ),
+    WATCH7(
+        id = "q65",
+        board = "q65",
+        width = 432,
+        height = 514,
+        cornerFraction = 0.24f,
+        nameRes = R.string.model_watch7,
+        shortNameRes = R.string.model_watch7_short,
+        art = "watch7",
+        panelWidth = 2.70f / 3.9f,
+        panelHeight = 3.2125f / 7.4f,
+        caseWidth = 3.24f / 3.9f,
+        strap = floatArrayOf(0.05f, 0.09f, 0.20f),
+        firmware = "4.100.121",
+        firmwareUrl = "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.q65-v4.100.121-f9a7de67/miwear.watch.q65_v4.100.121_full_bb1b593b.bin",
+        firmwareSha256 = "bb1b593bab89ff9dbf1f78f53732192201d38b58410be6b5a3b011486362536b",
+        factory = "record256",
+        norOffset = 0xCC0000,
+        nand = "resource",
+        resourceName = "vela_resource.bin",
+        appNvOffset = null,
+        mac = "02:00:00:65:00:02",
+        did = "1000000066",
+        psn = "QEMU15020000000066",
+        dataFirstPage = 122880,
+        coreImages = listOf("vela_sensor.bin"),
+        skipTutorial = true,
+        bootSeconds = 120,
+        hasKeys = true,
+        storageMb = 550,
+    ),
+    WATCHS5(
+        id = "q63",
+        board = "q63",
+        width = 466,
+        height = 466,
+        cornerFraction = 0.5f,
+        nameRes = R.string.model_watchs5,
+        shortNameRes = R.string.model_watchs5_short,
+        art = "watchs5",
+        panelWidth = 2.94f / 3.9f,
+        panelHeight = 2.94f / 7.4f,
+        caseWidth = 3.64f / 3.9f,
+        strap = floatArrayOf(0.10f, 0.045f, 0.018f),
+        firmware = "4.101.038",
+        firmwareUrl = "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.q63-v4.101.038-88f68fc2/miwear.watch.q63_v4.101.038_full_a6337948.bin",
+        firmwareSha256 = "a63379481cac5fb47532c695db75e54467e0a445152eaf1043b488ccc2bf2220",
+        factory = "sensor",
+        norOffset = 0x780000,
+        nand = "emmc",
+        resourceName = null,
+        appNvOffset = null,
+        mac = "02:00:00:63:00:01",
+        did = "1700000001",
+        psn = "QEMU17000000000001",
+        coreImages = listOf("vela_tee.bin", "vela_sensor.bin"),
+        skipTutorial = true,
+        bootSeconds = 330,
+        slowBoot = true,
+        hasKeys = true,
+        storageMb = 1500,
     );
 
-    val assetDir: String get() = "band/$id"
+    fun runtimeDir(context: Context, bluetooth: Boolean): File =
+        File(context.noBackupFilesDir, if (bluetooth) "band-$id-bt" else "band-$id")
 
-    fun runtimeDir(context: Context): File = File(context.noBackupFilesDir, "band-$id")
+    /** True when the QEMU core is present; firmware is downloaded on demand. */
+    fun available(context: Context): Boolean =
+        File(context.applicationInfo.nativeLibraryDir, "libbandqemu.so").canExecute()
 
-    /** True when both the QEMU core and this model's staged runtime pack exist. */
-    fun available(context: Context): Boolean {
-        if (!File(context.applicationInfo.nativeLibraryDir, "libbandqemu.so").canExecute()) return false
-        return try {
-            context.assets.open("$assetDir/vela_ap.bin").close()
-            context.assets.open("$assetDir/nor.img").close()
-            context.assets.open("$assetDir/nand_prefix.img").close()
-            true
-        } catch (_: Exception) {
-            false
-        }
-    }
+    /** True when a runtime pack (offline or Bluetooth) has already been built. */
+    fun packReady(context: Context): Boolean =
+        RuntimePack.isReady(context, this, false) || RuntimePack.isReady(context, this, true)
+
+    /** Images QEMU opens, next to vela_ap.bin and [coreImages]. */
+    val storageImages: List<String>
+        get() = if (nand == "emmc") listOf("nor.img", "sensor-nor.img", "emmc.img") else listOf("nor.img", "nand.img")
 
     companion object {
         fun fromId(id: String?): BandModel? = entries.firstOrNull { it.id == id }

@@ -1,5 +1,6 @@
 package com.zbd.bandemu
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -9,63 +10,120 @@ import android.graphics.RectF
 import android.view.View
 import kotlin.math.roundToInt
 
-/** Draws the band framebuffer letterboxed with its real panel corner radius. */
-class BandScreenView(context: Context) : View(context) {
+/**
+ * The band seen straight on: the rendered case and strap with the live framebuffer set into its
+ * glass. Until the first picture arrives the glass shows boot progress.
+ */
+class BandScreenView(context: Context, private val model: BandModel) : View(context) {
     var bitmap: Bitmap? = null
         set(value) {
             field = value
             invalidate()
         }
 
-    var cornerFraction: Float = 0.5f
-    var panelWidth: Int = 1
-    var panelHeight: Int = 1
+    /** Front render of the case, or null while it is decoding. */
+    var case: Bitmap? = null
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    /** Boot progress in percent, shown instead of the framebuffer; null shows the framebuffer. */
+    var progress: Int? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() }
+    private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = 0x26FFFFFF
+        strokeCap = Paint.Cap.ROUND
     }
-    private val placeholder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = 0xFF141211.toInt()
+    private val digits = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFF4F6F8.toInt()
+        typeface = context.displayFont()
+        textAlign = Paint.Align.CENTER
     }
-    private val dest = RectF()
+    private val orange = resources.color(R.color.orange)
+    private val caseRect = RectF()
+    private val panel = RectF()
+    private val ring = RectF()
     private val path = Path()
 
-    override fun onDraw(canvas: Canvas) {
-        val bmp = bitmap
-        val availW = width - paddingLeft - paddingRight
-        val availH = height - paddingTop - paddingBottom
-        if (availW <= 0 || availH <= 0) return
-        if (bmp == null) {
-            dest.set(paddingLeft.toFloat(), paddingTop.toFloat(), (width - paddingRight).toFloat(), (height - paddingBottom).toFloat())
-            val r = minOf(dest.width(), dest.height()) * cornerFraction
-            canvas.drawRoundRect(dest, r, r, placeholder)
-            return
+    /** Height of the case render on screen; animated when a panel opens or closes. */
+    private var caseHeight = 0f
+    private var animator: ValueAnimator? = null
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        val fit = minOf(h / VISIBLE_HEIGHT, w * 0.94f / (model.caseWidth * CASE_ASPECT))
+        animator?.cancel()
+        if (caseHeight == 0f) {
+            place(fit)
+        } else {
+            animator = ValueAnimator.ofFloat(caseHeight, fit).apply {
+                duration = 240
+                interpolator = DockView.SETTLE
+                addUpdateListener { place(it.animatedValue as Float); invalidate() }
+                start()
+            }
         }
-        val scale = minOf(availW.toFloat() / bmp.width, availH.toFloat() / bmp.height)
-        val dw = bmp.width * scale
-        val dh = bmp.height * scale
-        val left = paddingLeft + (availW - dw) / 2f
-        val top = paddingTop + (availH - dh) / 2f
-        dest.set(left, top, left + dw, top + dh)
-        val radius = minOf(dest.width(), dest.height()) * cornerFraction
-        path.reset()
-        path.addRoundRect(dest, radius, radius, Path.Direction.CW)
-        canvas.save()
-        canvas.clipPath(path)
-        canvas.drawBitmap(bmp, null, dest, paint)
-        canvas.restore()
-        border.strokeWidth = 1.5f * resources.displayMetrics.density
-        canvas.drawRoundRect(dest, radius, radius, border)
+    }
+
+    private fun place(newHeight: Float) {
+        caseHeight = newHeight
+        val cx = width / 2f
+        val cy = height / 2f
+        val h = newHeight / 2
+        val w = h * CASE_ASPECT
+        caseRect.set(cx - w, cy - h, cx + w, cy + h)
+        panel.set(cx - w * model.panelWidth, cy - h * model.panelHeight, cx + w * model.panelWidth, cy + h * model.panelHeight)
+        path.rewind()
+        val radius = panel.width() * model.cornerFraction
+        path.addRoundRect(panel, radius, radius, Path.Direction.CW)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (panel.isEmpty) return
+        case?.let { canvas.drawBitmap(it, null, caseRect, paint) }
+        canvas.drawPath(path, glass)
+        val frame = bitmap
+        val percent = progress
+        if (percent != null) {
+            drawProgress(canvas, percent)
+        } else if (frame != null) {
+            canvas.save()
+            canvas.clipPath(path)
+            canvas.drawBitmap(frame, null, panel, paint)
+            canvas.restore()
+        }
+    }
+
+    private fun drawProgress(canvas: Canvas, percent: Int) {
+        val r = panel.width() * 0.33f
+        ring.set(panel.centerX() - r, panel.centerY() - r, panel.centerX() + r, panel.centerY() + r)
+        track.strokeWidth = r * 0.13f
+        track.color = 0xFF26292D.toInt()
+        canvas.drawArc(ring, 0f, 360f, false, track)
+        track.color = orange
+        canvas.drawArc(ring, -90f, 3.6f * percent, false, track)
+        digits.textSize = r * 0.72f
+        canvas.drawText("$percent", panel.centerX(), panel.centerY() - (digits.ascent() + digits.descent()) / 2, digits)
     }
 
     /** Maps a view touch to panel coordinates, or null outside the rendered screen. */
     fun mapTouch(x: Float, y: Float): IntArray? {
-        if (dest.isEmpty || x < dest.left || x > dest.right || y < dest.top || y > dest.bottom) return null
-        val px = ((x - dest.left) / dest.width() * (panelWidth - 1)).roundToInt().coerceIn(0, panelWidth - 1)
-        val py = ((y - dest.top) / dest.height() * (panelHeight - 1)).roundToInt().coerceIn(0, panelHeight - 1)
+        if (panel.isEmpty || x < panel.left || x > panel.right || y < panel.top || y > panel.bottom) return null
+        val px = ((x - panel.left) / panel.width() * (model.width - 1)).roundToInt().coerceIn(0, model.width - 1)
+        val py = ((y - panel.top) / panel.height() * (model.height - 1)).roundToInt().coerceIn(0, model.height - 1)
         return intArrayOf(px, py)
+    }
+
+    private companion object {
+        /** FRONT_CM in tools/render_ui.py, and the share of its height the strap loop fills. */
+        const val CASE_ASPECT = 3.9f / 7.4f
+        const val VISIBLE_HEIGHT = 0.89f
     }
 }
