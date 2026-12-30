@@ -1,0 +1,22 @@
+.gradle/
+build/
+app/build/
+.kotlin/
+local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+keystore.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+.DS_Store
+
+# Local packaging output: firmware images, QEMU cores and generated runtime assets
+app/src/main/jniLibs/
+app/src/main/assets/band/
+__pycache__/
+*.log

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Soft glow -->
+    <path
+        android:fillColor="#22FF7A45"
+        android:pathData="M54,12m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0" />
+    <!-- Band rail -->
+    <path
+        android:fillColor="#FF332D2B"
+        android:pathData="M43,26h22v56h-22z" />
+    <!-- Screen -->
+    <path
+        android:fillColor="#FF1C1918"
+        android:strokeColor="#FFFF7A45"
+        android:strokeWidth="3"
+        android:pathData="M41,34h26a10,10 0,0 1,10 10v20a10,10 0,0 1,-10 10h-26a10,10 0,0 1,-10 -10v-20a10,10 0,0 1,10 -10z" />
+    <!-- Pulse line -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFF2ECE6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3"
+        android:pathData="M38,55h6l4,-9l6,18l5,-12l3,3h8" />
+</vector>

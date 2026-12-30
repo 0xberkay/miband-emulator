@@ -1,0 +1,122 @@
+--- a/include/hw/misc/bes_flash.h
++++ b/include/hw/misc/bes_flash.h
+@@ -47,6 +47,7 @@
+     /* ---- SPI NAND chip model (enabled by nand-image) ---- */
+     char *nand_image;           /* backing file, (page + oob) per page */
+     FILE *nand_fp;
++    uint64_t nand_size;         /* bytes present in the partial backing file */
+     uint32_t jedec_id;          /* NOR die JEDEC ID, MSB first on the wire */
+     uint32_t nand_id;           /* 3 ID bytes, MSB first on the wire */
+     uint32_t nand_page;         /* data bytes per page */
+--- a/hw/misc/bes_flash.c
++++ b/hw/misc/bes_flash.c
+@@ -714,16 +714,51 @@
+ {
+     uint64_t off = (uint64_t)row * bes_nand_phys_page(s);
+ 
+-    if (fseeko(s->nand_fp, off, SEEK_SET) != 0) {
++    if (write) {
++        if (off > s->nand_size) {
++            /* Partial NAND images end at the last written page; the missing
++             * tail reads as erased 0xFF. Keep that invariant when the guest
++             * writes past the current end: fill the gap with 0xFF. */
++            static uint8_t ff[65536];
++            memset(ff, 0xFF, sizeof(ff));
++            if (fseeko(s->nand_fp, s->nand_size, SEEK_SET) != 0) {
++                return false;
++            }
++            uint64_t fill = off - s->nand_size;
++            while (fill) {
++                size_t n = fill > sizeof(ff) ? sizeof(ff) : fill;
++                if (fwrite(ff, 1, n, s->nand_fp) != n) {
++                    return false;
++                }
++                fill -= n;
++            }
++            s->nand_size = off;
++        }
++        if (fseeko(s->nand_fp, off, SEEK_SET) != 0) {
++            return false;
++        }
++        if (fwrite(buf, 1, len, s->nand_fp) != len || fflush(s->nand_fp) != 0) {
++            return false;
++        }
++        if (off + len > s->nand_size) {
++            s->nand_size = off + len;
++        }
++        return true;
++    }
++    if (off >= s->nand_size) {
++        memset(buf, 0xFF, len);
++        return true;
++    }
++    uint64_t have = s->nand_size - off;
++    uint32_t n = have < len ? (uint32_t)have : len;
++    if (fseeko(s->nand_fp, off, SEEK_SET) != 0 || fread(buf, 1, n, s->nand_fp) != n) {
+         return false;
+     }
+-    if (write) {
+-        return fwrite(buf, 1, len, s->nand_fp) == len &&
+-               fflush(s->nand_fp) == 0;
++    if (n < len) {
++        memset(buf + n, 0xFF, len - n);
+     }
+-    return fread(buf, 1, len, s->nand_fp) == len;
++    return true;
+ }
+-
+ static void bes_nand_feature_reset(BesFlashState *s)
+ {
+     memset(s->nand_feat, 0, sizeof(s->nand_feat));
+@@ -1168,44 +1203,29 @@
+ 
+     s->nand_fp = fopen(s->nand_image, "r+b");
+     if (!s->nand_fp) {
+-        uint8_t *ff = g_malloc(1024 * 1024);
+-        uint64_t off;
+-
+         s->nand_fp = fopen(s->nand_image, "w+b");
+         if (!s->nand_fp) {
+-            g_free(ff);
+             error_setg_errno(errp, errno, "bes.flash: cannot create NAND "
+                              "image '%s'", s->nand_image);
+             return false;
+         }
+-        memset(ff, 0xFF, 1024 * 1024);
+-        for (off = 0; off < want; off += 1024 * 1024) {
+-            size_t n = MIN(1024 * 1024, want - off);
+-
+-            if (fwrite(ff, 1, n, s->nand_fp) != n) {
+-                g_free(ff);
+-                error_setg(errp, "bes.flash: short write creating '%s'",
+-                           s->nand_image);
+-                return false;
+-            }
+-        }
+-        g_free(ff);
+-        fflush(s->nand_fp);
+-        info_report("bes.flash: created erased NAND image '%s'",
++        info_report("bes.flash: created empty NAND image '%s' (tail reads as erased 0xFF)",
+                     s->nand_image);
+     }
+     if (fseeko(s->nand_fp, 0, SEEK_END) != 0 ||
+-        (have = ftello(s->nand_fp)) < 0 || (uint64_t)have != want) {
+-        error_setg(errp, "bes.flash: NAND image '%s' must be %" PRIu64
++        (have = ftello(s->nand_fp)) < 0 || (uint64_t)have > want) {
++        error_setg(errp, "bes.flash: NAND image '%s' must be at most %" PRIu64
+                    " bytes ((%u + %u) x %u x %u)", s->nand_image, want,
+                    s->nand_page, s->nand_oob, s->nand_ppb, s->nand_blocks);
+         fclose(s->nand_fp);
+         s->nand_fp = NULL;
+         return false;
+     }
+-    info_report("bes.flash: NAND id %06x, %u MiB, image '%s'", s->nand_id,
++    s->nand_size = have;
++    info_report("bes.flash: NAND id %06x, %u MiB, image '%s' (%" PRIu64 " bytes present)",
++                s->nand_id,
+                 (uint32_t)(((uint64_t)bes_nand_rows(s) * s->nand_page) >> 20),
+-                s->nand_image);
++                s->nand_image, s->nand_size);
+     return true;
+ }
+ 

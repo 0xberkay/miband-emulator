@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mi Band Emulator</string>
+    <string name="app_title">Mi Band Emulator</string>
+    <string name="app_subtitle">Orijinal yazılım · QEMU · çevrimdışı</string>
+    <string name="app_disclaimer">Bağımsız bir projedir, Xiaomi ile bağlantılı değildir. Firmware görüntüleri kaynak deposunda yer almaz; çalışma paketini tools/ altındaki betiklerle yerelde oluşturun.</string>
+
+    <string name="model_band10">Smart Band 10</string>
+    <string name="model_band10_desc">212 × 520 AMOLED · CST9217 dokunmatik · yazılım 3.1.33 · o66</string>
+    <string name="model_band10pro">Smart Band 10 Pro</string>
+    <string name="model_band10pro_desc">336 × 480 AMOLED · Zinitix dokunmatik · yazılım 3.101.043 · p67</string>
+    <string name="model_band11">Smart Band 11</string>
+    <string name="model_band11_desc">212 × 520 AMOLED · CST92xx dokunmatik · yazılım 4.100.139 · q66</string>
+
+    <string name="chip_label">BEST1503</string>
+    <string name="start_emulator">Emülatörü başlat</string>
+    <string name="show_emulator">Emülatörü göster</string>
+    <string name="running_label">Çalışıyor</string>
+    <string name="ready_label">Hazır</string>
+    <string name="unavailable_label">Çalışma paketi yok</string>
+
+    <string name="status_preparing">Çalışma ortamı hazırlanıyor…</string>
+    <string name="status_booting">Cihaz açılıyor · %1$d sn</string>
+    <string name="status_ready">Dokun veya kaydır · %1$d × %2$d</string>
+    <string name="status_failed">Emülatör hatası: %1$s</string>
+    <string name="status_stopped">Emülatör durduruldu</string>
+
+    <string name="turn_off">Emülatörü kapat</string>
+    <string name="keep_running">Arka planda bırak</string>
+    <string name="band_emulator_desc">Bileklik emülatörü ekranı</string>
+    <string name="background_running_toast">Bileklik arka planda çalışmaya devam ediyor</string>
+    <string name="toast_unavailable">%1$s için çalışma paketi yok. Önce tools/fetch_firmware.py, tools/build_qemu_android.sh ve tools/package_runtime.py çalıştırın.</string>
+</resources>

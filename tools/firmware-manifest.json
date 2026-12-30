@@ -1,0 +1,23 @@
+{
+  "o66": {
+    "name": "Xiaomi Smart Band 10",
+    "product": "miwear.watch.o66cn",
+    "version": "3.1.33",
+    "url": "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.o66cn-v3.1.33-838d70cc/miwear.watch.o66cn_v3.1.33_full_1426746f.bin",
+    "sha256": "1426746fd27162496363d7a80b1a7b0ff803db71a719089f9de9c66ec75c1b2f"
+  },
+  "p67": {
+    "name": "Xiaomi Smart Band 10 Pro",
+    "product": "miwear.watch.p67cn",
+    "version": "3.101.043",
+    "url": "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.p67cn-v3.101.043-c07896c1/miwear.watch.p67cn_v3.101.043_full_a4ce8564.bin",
+    "sha256": "a4ce8564778624f8287ea91015867dc1725b649fbc10f2c4fa4b6813af7bc4d9"
+  },
+  "q66": {
+    "name": "Xiaomi Smart Band 11",
+    "product": "miwear.watch.q66nfc",
+    "version": "4.100.139",
+    "url": "https://github.com/hrk666666/firmware-archives-public/releases/download/firmware-miwear.watch.q66nfc-v4.100.139-ec75ed22/miwear.watch.q66nfc_v4.100.139_full_a02b7af5.bin",
+    "sha256": "a02b7af5959e1bb98d35a5b98dca075dd0aa8a4e02ebe00b8d6f7ec1fe9a1c16"
+  }
+}

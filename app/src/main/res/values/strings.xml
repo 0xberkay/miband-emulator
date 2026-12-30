@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mi Band Emulator</string>
+    <string name="app_title">Mi Band Emulator</string>
+    <string name="app_subtitle">Stock firmware · QEMU · offline</string>
+    <string name="app_disclaimer">Independent project, not affiliated with Xiaomi. Firmware images are not bundled in the source repository; build the runtime pack locally with the scripts in tools/.</string>
+
+    <string name="model_band10">Smart Band 10</string>
+    <string name="model_band10_desc">212 × 520 AMOLED · CST9217 touch · firmware 3.1.33 · o66</string>
+    <string name="model_band10pro">Smart Band 10 Pro</string>
+    <string name="model_band10pro_desc">336 × 480 AMOLED · Zinitix touch · firmware 3.101.043 · p67</string>
+    <string name="model_band11">Smart Band 11</string>
+    <string name="model_band11_desc">212 × 520 AMOLED · CST92xx touch · firmware 4.100.139 · q66</string>
+
+    <string name="chip_label">BEST1503</string>
+    <string name="start_emulator">Start emulator</string>
+    <string name="show_emulator">Show emulator</string>
+    <string name="running_label">Running</string>
+    <string name="ready_label">Ready</string>
+    <string name="unavailable_label">Runtime pack missing</string>
+
+    <string name="status_preparing">Preparing runtime…</string>
+    <string name="status_booting">Starting device · %1$ds</string>
+    <string name="status_ready">Tap or swipe · %1$d × %2$d</string>
+    <string name="status_failed">Emulator error: %1$s</string>
+    <string name="status_stopped">Emulator stopped</string>
+
+    <string name="turn_off">Turn off emulator</string>
+    <string name="keep_running">Keep running</string>
+    <string name="band_emulator_desc">Band emulator screen</string>
+    <string name="background_running_toast">Band keeps running in the background</string>
+    <string name="toast_unavailable">%1$s is not built. Run tools/fetch_firmware.py, tools/build_qemu_android.sh and tools/package_runtime.py first.</string>
+</resources>
