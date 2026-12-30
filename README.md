@@ -52,6 +52,18 @@ and BEST1700 machines); the display is streamed to the app over QMP pipes.
   <a href="docs/assets/screens/sensors.png">Sensors</a>
 </p>
 
+## Promo video
+
+<p align="center">
+  <a href="docs/assets/promo/miband-emulator-promo.mp4">
+    <img src="docs/assets/promo/miband-emulator-promo-poster.webp" alt="Play the 33-second Mi Band Emulator promo video" width="920">
+  </a>
+</p>
+
+<p align="center">
+  <a href="docs/assets/promo/miband-emulator-promo.mp4"><b>▶ Watch the 33-second promo video</b></a>
+</p>
+
 ## Why Mi Band Emulator
 
 - **Eight models in one app.** Switch models while running; the previous session is closed.

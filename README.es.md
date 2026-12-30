@@ -45,6 +45,18 @@ Mi Band Emulator es un único APK de Android que arranca el **firmware de fábri
   <a href="docs/assets/screens/sensors.png">Sensores</a>
 </p>
 
+## Vídeo promocional
+
+<p align="center">
+  <a href="docs/assets/promo/miband-emulator-promo.mp4">
+    <img src="docs/assets/promo/miband-emulator-promo-poster.webp" alt="Reproducir el vídeo promocional de 33 segundos de Mi Band Emulator" width="920">
+  </a>
+</p>
+
+<p align="center">
+  <a href="docs/assets/promo/miband-emulator-promo.mp4"><b>▶ Ver el vídeo promocional de 33 segundos</b></a>
+</p>
+
 ## Por qué Mi Band Emulator
 
 - **Ocho modelos en una app.** Cambia de modelo en marcha; la sesión anterior se cierra.

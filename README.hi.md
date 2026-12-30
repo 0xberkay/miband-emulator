@@ -45,6 +45,18 @@ Mi Band Emulator एक ही Android APK है जो Xiaomi Smart Band **9**
   <a href="docs/assets/screens/sensors.png">सेंसर</a>
 </p>
 
+## प्रोमो वीडियो
+
+<p align="center">
+  <a href="docs/assets/promo/miband-emulator-promo.mp4">
+    <img src="docs/assets/promo/miband-emulator-promo-poster.webp" alt="33 सेकंड का Mi Band Emulator प्रोमो वीडियो चलाएँ" width="920">
+  </a>
+</p>
+
+<p align="center">
+  <a href="docs/assets/promo/miband-emulator-promo.mp4"><b>▶ 33 सेकंड का प्रोमो वीडियो देखें</b></a>
+</p>
+
 ## Mi Band Emulator क्यों
 
 - **एक ऐप में आठ मॉडल।** चलते हुए मॉडल बदलें; पिछला सत्र बंद हो जाता है।
