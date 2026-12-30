@@ -48,13 +48,13 @@ Mi Band Emulator — это единый Android APK, который загру�
 ## Промо-видео
 
 <p align="center">
-  <a href="docs/assets/promo/miband-emulator-promo.mp4">
+  <a href="https://youtu.be/ec2pYsxsyxI">
     <img src="docs/assets/promo/miband-emulator-promo-poster.webp" alt="Воспроизвести 33-секундное промо-видео Mi Band Emulator" width="920">
   </a>
 </p>
 
 <p align="center">
-  <a href="docs/assets/promo/miband-emulator-promo.mp4"><b>▶ Смотреть 33-секундное промо-видео</b></a>
+  <a href="https://youtu.be/ec2pYsxsyxI"><b>▶ Смотреть 33-секундное промо-видео на YouTube</b></a>
 </p>
 
 ## Зачем нужен Mi Band Emulator

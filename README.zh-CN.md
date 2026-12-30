@@ -48,13 +48,13 @@ Mi Band Emulator 是一款单独的 Android APK，可启动小米 Smart Band **9
 ## 宣传视频
 
 <p align="center">
-  <a href="docs/assets/promo/miband-emulator-promo.mp4">
+  <a href="https://youtu.be/ec2pYsxsyxI">
     <img src="docs/assets/promo/miband-emulator-promo-poster.webp" alt="播放 33 秒的 Mi Band Emulator 宣传视频" width="920">
   </a>
 </p>
 
 <p align="center">
-  <a href="docs/assets/promo/miband-emulator-promo.mp4"><b>▶ 观看 33 秒宣传视频</b></a>
+  <a href="https://youtu.be/ec2pYsxsyxI"><b>▶ 在 YouTube 观看 33 秒宣传视频</b></a>
 </p>
 
 ## 为什么选择 Mi Band Emulator

@@ -48,13 +48,13 @@ Mi Band Emulator, Xiaomi Smart Band **9**, **9 Pro**, **10**, **10 Pro** ve **11
 ## Tanıtım videosu
 
 <p align="center">
-  <a href="docs/assets/promo/miband-emulator-promo.mp4">
+  <a href="https://youtu.be/ec2pYsxsyxI">
     <img src="docs/assets/promo/miband-emulator-promo-poster.webp" alt="33 saniyelik Mi Band Emulator tanıtım videosunu oynat" width="920">
   </a>
 </p>
 
 <p align="center">
-  <a href="docs/assets/promo/miband-emulator-promo.mp4"><b>▶ 33 saniyelik tanıtım videosunu izle</b></a>
+  <a href="https://youtu.be/ec2pYsxsyxI"><b>▶ 33 saniyelik tanıtım videosunu YouTube'da izle</b></a>
 </p>
 
 ## Neden Mi Band Emulator

@@ -55,13 +55,13 @@ and BEST1700 machines); the display is streamed to the app over QMP pipes.
 ## Promo video
 
 <p align="center">
-  <a href="docs/assets/promo/miband-emulator-promo.mp4">
+  <a href="https://youtu.be/ec2pYsxsyxI">
     <img src="docs/assets/promo/miband-emulator-promo-poster.webp" alt="Play the 33-second Mi Band Emulator promo video" width="920">
   </a>
 </p>
 
 <p align="center">
-  <a href="docs/assets/promo/miband-emulator-promo.mp4"><b>▶ Watch the 33-second promo video</b></a>
+  <a href="https://youtu.be/ec2pYsxsyxI"><b>▶ Watch the 33-second promo video on YouTube</b></a>
 </p>
 
 ## Why Mi Band Emulator

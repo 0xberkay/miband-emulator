@@ -48,13 +48,13 @@ O Mi Band Emulator é um único APK para Android que inicializa o **firmware ori
 ## Vídeo promocional
 
 <p align="center">
-  <a href="docs/assets/promo/miband-emulator-promo.mp4">
+  <a href="https://youtu.be/ec2pYsxsyxI">
     <img src="docs/assets/promo/miband-emulator-promo-poster.webp" alt="Reproduzir o vídeo promocional de 33 segundos do Mi Band Emulator" width="920">
   </a>
 </p>
 
 <p align="center">
-  <a href="docs/assets/promo/miband-emulator-promo.mp4"><b>▶ Assistir ao vídeo promocional de 33 segundos</b></a>
+  <a href="https://youtu.be/ec2pYsxsyxI"><b>▶ Assistir ao vídeo promocional de 33 segundos no YouTube</b></a>
 </p>
 
 ## Por que o Mi Band Emulator
